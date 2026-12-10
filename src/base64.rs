@@ -12,8 +12,16 @@ pub fn base64_encode(b: &[u8]) -> String {
         let n = (b0 << 16) | (b1 << 8) | b2;
         out.push(T[(n >> 18) as usize & 63] as char);
         out.push(T[(n >> 12) as usize & 63] as char);
-        out.push(if c.len() > 1 { T[(n >> 6) as usize & 63] as char } else { '=' });
-        out.push(if c.len() > 2 { T[n as usize & 63] as char } else { '=' });
+        out.push(if c.len() > 1 {
+            T[(n >> 6) as usize & 63] as char
+        } else {
+            '='
+        });
+        out.push(if c.len() > 2 {
+            T[n as usize & 63] as char
+        } else {
+            '='
+        });
     }
     out
 }
@@ -21,11 +29,15 @@ pub fn base64_encode(b: &[u8]) -> String {
 pub fn base64_decode(s: &str) -> Vec<u8> {
     const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let val = |c: u8| -> Option<u32> {
-        T.iter().position(|&t| t == c).map(|p| p as u32)
-            .or_else(|| match c { b'=' => None, _ => {
+        T.iter().position(|&t| t == c).map_or_else(
+            || match c {
                 // url-safe alphabet tolerated
-                match c { b'-' => Some(62), b'_' => Some(63), _ => None }
-            }})
+                b'-' => Some(62),
+                b'_' => Some(63),
+                _ => None,
+            },
+            |p| Some(p as u32),
+        )
     };
     let mut out = Vec::new();
     let clean: Vec<u8> = s.bytes().filter(|b| *b != b'\n' && *b != b'\r').collect();

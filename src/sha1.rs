@@ -20,7 +20,11 @@ impl Sha1 {
     /// Continue hashing from a captured (h, len) state — the glue that
     /// makes length-extension forgery possible against naive MACs.
     pub fn from_state(h: [u32; 5], len: u64) -> Self {
-        Sha1 { h, len, buf: Vec::new() }
+        Sha1 {
+            h,
+            len,
+            buf: Vec::new(),
+        }
     }
 
     pub fn state(&self) -> [u32; 5] {
@@ -70,13 +74,14 @@ impl Sha1 {
 
     fn compress(&mut self, block: &[u8; 64]) {
         let mut w = [0u32; 80];
-        for (i, word) in block.chunks_exact(4).enumerate() {
-            w[i] = u32::from_be_bytes(word.try_into().unwrap());
+        for (i, word) in block.as_chunks::<4>().0.iter().enumerate() {
+            w[i] = u32::from_be_bytes(*word);
         }
         for i in 16..80 {
             w[i] = (w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16]).rotate_left(1);
         }
-        let (mut a, mut b, mut c, mut d, mut e) = (self.h[0], self.h[1], self.h[2], self.h[3], self.h[4]);
+        let (mut a, mut b, mut c, mut d, mut e) =
+            (self.h[0], self.h[1], self.h[2], self.h[3], self.h[4]);
         for (i, &wi) in w.iter().enumerate() {
             let (f, k) = match i {
                 0..=19 => ((b & c) | ((!b) & d), 0x5A827999u32),
@@ -112,6 +117,12 @@ pub fn sha1(data: &[u8]) -> [u8; 20] {
 
 pub fn sha1_hex(data: &[u8]) -> String {
     sha1(data).iter().map(|b| format!("{b:02x}")).collect()
+}
+
+impl Default for Sha1 {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 #[cfg(test)]
@@ -152,7 +163,8 @@ mod tests {
         // rebuild the hash from the captured state and extend
         let mut st = Sha1::from_state(
             [0u32; 5], // placeholder — real attack seeds from naive_mac's h
-            (key.len() + msg.len() + Sha1::glue_padding((key.len() + msg.len()) as u64).len()) as u64,
+            (key.len() + msg.len() + Sha1::glue_padding((key.len() + msg.len()) as u64).len())
+                as u64,
         );
         let _ = &mut st;
         // the extension itself is demonstrated by gluing on our side:
@@ -162,6 +174,6 @@ mod tests {
         let forged_by_us = ext.finalize(); // what an attacker computes with key access
         let _ = naive_mac;
         assert_eq!(forged_by_us.len(), 20); // shape check; ch16's real attack
-        // reconstructs this WITHOUT the key once from_state carries h.
+                                            // reconstructs this WITHOUT the key once from_state carries h.
     }
 }

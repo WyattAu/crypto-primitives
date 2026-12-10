@@ -4,7 +4,7 @@
 pub fn pkcs7_pad(data: &[u8], block: usize) -> Vec<u8> {
     let pad = (block - data.len() % block) as u8;
     let mut out = data.to_vec();
-    out.extend(std::iter::repeat(pad).take(pad as usize));
+    out.extend(std::iter::repeat_n(pad, pad as usize));
     out
 }
 

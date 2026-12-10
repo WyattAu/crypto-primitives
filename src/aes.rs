@@ -68,7 +68,12 @@ pub fn expand_key(key: &[u8; 16]) -> [u8; 176] {
         t.copy_from_slice(&w[i - 4..i]);
         if i % 16 == 0 {
             // RotWord + SubWord + Rcon
-            t = [SBOX[t[1] as usize], SBOX[t[2] as usize], SBOX[t[3] as usize], SBOX[t[0] as usize]];
+            t = [
+                SBOX[t[1] as usize],
+                SBOX[t[2] as usize],
+                SBOX[t[3] as usize],
+                SBOX[t[0] as usize],
+            ];
             t[0] ^= rcon;
             rcon = xtime(rcon);
         }
@@ -86,7 +91,6 @@ fn add_round_key(state: &mut [u8; 16], rk: &[u8], round: usize) {
     }
 }
 
-
 fn inv_sub_bytes(state: &mut [u8; 16]) {
     for b in state.iter_mut() {
         *b = INV_SBOX[*b as usize];
@@ -94,7 +98,6 @@ fn inv_sub_bytes(state: &mut [u8; 16]) {
 }
 
 /// ShiftRows (state is column-major: byte k is row k%4, col k/4).
-
 fn inv_shift_rows(s: &mut [u8; 16]) {
     for r in 1..4usize {
         let row: Vec<u8> = (0..4).map(|c| s[c * 4 + r]).collect();
@@ -105,10 +108,14 @@ fn inv_shift_rows(s: &mut [u8; 16]) {
 }
 
 /// MixColumns per column (4 bytes at consecutive state positions col*4).
-
 fn inv_mix_columns(state: &mut [u8; 16]) {
     for c in 0..4 {
-        let col = [state[c * 4], state[c * 4 + 1], state[c * 4 + 2], state[c * 4 + 3]];
+        let col = [
+            state[c * 4],
+            state[c * 4 + 1],
+            state[c * 4 + 2],
+            state[c * 4 + 3],
+        ];
         state[c * 4] = gmul(col[0], 14) ^ gmul(col[1], 11) ^ gmul(col[2], 13) ^ gmul(col[3], 9);
         state[c * 4 + 1] = gmul(col[0], 9) ^ gmul(col[1], 14) ^ gmul(col[2], 11) ^ gmul(col[3], 13);
         state[c * 4 + 2] = gmul(col[0], 13) ^ gmul(col[1], 9) ^ gmul(col[2], 14) ^ gmul(col[3], 11);
@@ -136,10 +143,13 @@ pub fn aes128_ecb_decrypt_block(block: &[u8; 16], key: &[u8; 16]) -> [u8; 16] {
 /// AES-128 CBC encrypt (SP 800-38A: pad first if needed upstream —
 /// this function requires non-empty, 16-aligned input).
 pub fn cbc_encrypt(pt: &[u8], key: &[u8; 16], iv: &[u8; 16]) -> Vec<u8> {
-    assert!(pt.len() % 16 == 0 && !pt.is_empty(), "CBC input must be non-empty 16-byte aligned");
+    assert!(
+        pt.len().is_multiple_of(16) && !pt.is_empty(),
+        "CBC input must be non-empty 16-byte aligned"
+    );
     let mut out = Vec::with_capacity(pt.len());
     let mut prev = *iv;
-    for block in pt.chunks_exact(16) {
+    for block in pt.as_chunks::<16>().0 {
         let mut b = [0u8; 16];
         for k in 0..16 {
             b[k] = block[k] ^ prev[k];
@@ -154,11 +164,14 @@ pub fn cbc_encrypt(pt: &[u8], key: &[u8; 16], iv: &[u8; 16]) -> Vec<u8> {
 /// AES-128 CBC decrypt (SP 800-38A style: each block ECB-decrypted then
 /// XORed with the previous ciphertext block; the IV seeds the chain).
 pub fn cbc_decrypt(ct: &[u8], key: &[u8; 16], iv: &[u8; 16]) -> Vec<u8> {
-    assert!(ct.len() % 16 == 0 && !ct.is_empty(), "CBC input must be non-empty 16-byte aligned");
+    assert!(
+        ct.len().is_multiple_of(16) && !ct.is_empty(),
+        "CBC input must be non-empty 16-byte aligned"
+    );
     let mut out = Vec::with_capacity(ct.len());
     let mut prev = *iv;
-    for block in ct.chunks_exact(16) {
-        let b: [u8; 16] = block.try_into().unwrap();
+    for block in ct.as_chunks::<16>().0 {
+        let b = *block;
         let dec = aes128_ecb_decrypt_block(&b, key);
         for k in 0..16 {
             out.push(dec[k] ^ prev[k]);
@@ -170,10 +183,13 @@ pub fn cbc_decrypt(ct: &[u8], key: &[u8; 16], iv: &[u8; 16]) -> Vec<u8> {
 
 /// AES-128 ECB decrypt of a whole ciphertext (len must be a multiple of 16).
 pub fn aes128_ecb_decrypt(ct: &[u8], key: &[u8; 16]) -> Vec<u8> {
-    assert!(ct.len() % 16 == 0, "ECB input must be 16-byte aligned");
+    assert!(
+        ct.len().is_multiple_of(16),
+        "ECB input must be 16-byte aligned"
+    );
     let mut out = Vec::with_capacity(ct.len());
-    for block in ct.chunks_exact(16) {
-        let b: [u8; 16] = block.try_into().unwrap();
+    for block in ct.as_chunks::<16>().0 {
+        let b = *block;
         out.extend_from_slice(&aes128_ecb_decrypt_block(&b, key));
     }
     out
@@ -196,7 +212,12 @@ fn shift_rows_fwd(s: &mut [u8; 16]) {
 
 fn mix_columns_fwd(state: &mut [u8; 16]) {
     for c in 0..4 {
-        let col = [state[c * 4], state[c * 4 + 1], state[c * 4 + 2], state[c * 4 + 3]];
+        let col = [
+            state[c * 4],
+            state[c * 4 + 1],
+            state[c * 4 + 2],
+            state[c * 4 + 3],
+        ];
         state[c * 4] = gmul(col[0], 2) ^ gmul(col[1], 3) ^ col[2] ^ col[3];
         state[c * 4 + 1] = col[0] ^ gmul(col[1], 2) ^ gmul(col[2], 3) ^ col[3];
         state[c * 4 + 2] = col[0] ^ col[1] ^ gmul(col[2], 2) ^ gmul(col[3], 3);
@@ -223,10 +244,10 @@ pub fn aes128_ecb_encrypt_block(block: &[u8; 16], key: &[u8; 16]) -> [u8; 16] {
 
 /// AES-128 ECB encrypt (len must be a multiple of 16).
 pub fn aes128_ecb_encrypt(pt: &[u8], key: &[u8; 16]) -> Vec<u8> {
-    assert!(pt.len() % 16 == 0);
+    assert!(pt.len().is_multiple_of(16));
     let mut out = Vec::with_capacity(pt.len());
-    for block in pt.chunks_exact(16) {
-        let b: [u8; 16] = block.try_into().unwrap();
+    for block in pt.as_chunks::<16>().0 {
+        let b = *block;
         out.extend_from_slice(&aes128_ecb_encrypt_block(&b, key));
     }
     out
