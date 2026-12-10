@@ -1,0 +1,29 @@
+# Estate tier-A gate: crypto-primitives is the estate's canonical home
+# for base64/hex and the std-only primitives. Local coverage 98.0%
+# (2026-12-10), so tier a (>= 90%) is the honest floor. No bench
+# harnesses, no cfg(kani) code: the shared matrix is the whole gate.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  merge_group:
+  schedule:
+    - cron: "0 6 1 * *" # monthly bitrot
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    uses: WyattAu/engineering-standards/.github/workflows/rust-kit.yml@6e0acc0537212dcccae9e94225f7ed700facb116
+    with:
+      tier: a
+      all-features: true
+      miri: true
+      machete: true
